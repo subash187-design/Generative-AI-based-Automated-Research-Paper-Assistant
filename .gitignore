@@ -1,0 +1,56 @@
+# ==============================================================================
+# Git Ignore Configuration - AI Research Paper Assistant
+# ==============================================================================
+
+# Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Environment Variables & Secrets
+.env
+.env.*
+!.env.example
+
+# Python Bytecode & Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Testing & Quality Assurance
+.pytest_cache/
+.coverage
+htmlcov/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+
+# IDE & Editor Files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+
+# Operating System Files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Node / Frontend Artifacts
+node_modules/
+dist/
+dist-ssr/
+
+# Application Storage & Future Ingestion Cache
+data/
+uploads/
+storage/
+temp/
+*.log

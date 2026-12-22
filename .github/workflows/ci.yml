@@ -1,0 +1,61 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  microservices-checks:
+    name: Node.js Express Microservices Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+          cache-dependency-path: services/package-lock.json
+
+      - name: Install microservices dependencies
+        working-directory: services
+        run: npm ci
+
+      - name: Run Node.js microservices automated tests
+        working-directory: services
+        env:
+          LLM_PROVIDER: mock
+          MOCK_EMBEDDINGS: "true"
+        run: npm test
+
+  frontend-checks:
+    name: JavaScript React Frontend Tests & Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run Vitest automated tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Verify Vite JavaScript production build
+        working-directory: frontend
+        run: npm run build

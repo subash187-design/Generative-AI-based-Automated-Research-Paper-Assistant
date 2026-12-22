@@ -1,0 +1,184 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: research_assistant_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-research_assistant}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-research_assistant}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: ./services
+      dockerfile: Dockerfile
+    container_name: research_assistant_auth
+    command: ["node", "auth-service/server.js"]
+    environment:
+      HOST: 0.0.0.0
+      AUTH_SERVICE_PORT: 8004
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-research_assistant}
+      JWT_SECRET: ${JWT_SECRET:-dev-research-assistant-jwt-secret-change-in-production}
+    ports:
+      - "8004:8004"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  embedding-search-service:
+    build:
+      context: ./services
+      dockerfile: Dockerfile
+    container_name: research_assistant_embedding
+    command: ["node", "embedding-search-service/server.js"]
+    environment:
+      HOST: 0.0.0.0
+      EMBEDDING_SERVICE_PORT: 8002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-research_assistant}
+      JWT_SECRET: ${JWT_SECRET:-dev-research-assistant-jwt-secret-change-in-production}
+    ports:
+      - "8002:8002"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  paper-service:
+    build:
+      context: ./services
+      dockerfile: Dockerfile
+    container_name: research_assistant_papers
+    command: ["node", "paper-service/server.js"]
+    environment:
+      HOST: 0.0.0.0
+      PAPER_SERVICE_PORT: 8001
+      UPLOAD_DIR: /app/data/uploads
+      EMBEDDING_SERVICE_URL: http://embedding-search-service:8002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-research_assistant}
+      JWT_SECRET: ${JWT_SECRET:-dev-research-assistant-jwt-secret-change-in-production}
+    ports:
+      - "8001:8001"
+    volumes:
+      - backend_uploads:/app/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      embedding-search-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  rag-research-service:
+    build:
+      context: ./services
+      dockerfile: Dockerfile
+    container_name: research_assistant_rag
+    command: ["node", "rag-research-service/server.js"]
+    environment:
+      HOST: 0.0.0.0
+      RAG_SERVICE_PORT: 8003
+      EMBEDDING_SERVICE_URL: http://embedding-search-service:8002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-research_assistant}
+      JWT_SECRET: ${JWT_SECRET:-dev-research-assistant-jwt-secret-change-in-production}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:-gpt-4o-mini}
+    ports:
+      - "8003:8003"
+    depends_on:
+      db:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      embedding-search-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./services
+      dockerfile: Dockerfile
+    container_name: research_assistant_gateway
+    command: ["node", "api-gateway/server.js"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+      AUTH_SERVICE_URL: http://auth-service:8004
+      PAPER_SERVICE_URL: http://paper-service:8001
+      EMBEDDING_SERVICE_URL: http://embedding-search-service:8002
+      RAG_SERVICE_URL: http://rag-research-service:8003
+      JWT_SECRET: ${JWT_SECRET:-dev-research-assistant-jwt-secret-change-in-production}
+      CORS_ORIGINS: http://localhost,http://localhost:80,http://localhost:8080,http://localhost:5173,http://127.0.0.1:8080
+    ports:
+      - "8000:8000"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      paper-service:
+        condition: service_healthy
+      embedding-search-service:
+        condition: service_healthy
+      rag-research-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: research_assistant_frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    name: research_assistant_pgdata
+  backend_uploads:
+    name: research_assistant_uploads
