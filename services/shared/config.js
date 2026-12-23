@@ -84,7 +84,10 @@ export const settings = {
       ? process.env.EMBEDDING_MODEL_NAME
       : 'Xenova/all-MiniLM-L6-v2',
   EMBEDDING_DIMENSION: parseIntEnv('EMBEDDING_DIMENSION', 384),
-  EMBEDDING_BATCH_SIZE: parseIntEnv('EMBEDDING_BATCH_SIZE', 32),
+  EMBEDDING_BATCH_SIZE: parseIntEnv(
+    'EMBEDDING_BATCH_SIZE',
+    process.env.RENDER === 'true' ? 8 : 32
+  ),
 
   // Search Defaults
   DEFAULT_SEARCH_TOP_K: parseIntEnv('DEFAULT_SEARCH_TOP_K', 5),
@@ -124,13 +127,13 @@ export const settings = {
   ),
   RESEARCH_EVIDENCE_PER_PAPER: parseIntEnv('RESEARCH_EVIDENCE_PER_PAPER', 4),
 
-  // CORS Origins
+  // CORS Origins (strip trailing slashes so origin header matching never fails)
   CORS_ORIGINS: (
     process.env.CORS_ORIGINS ||
     'http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080'
   )
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 }
 

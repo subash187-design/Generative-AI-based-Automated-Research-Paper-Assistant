@@ -22,7 +22,8 @@ function findNodeModulesDir() {
 }
 
 async function loadTransformersExtractor(modelName) {
-  let pipelineOptions = { dtype: 'fp32' }
+  const dtype = process.env.EMBEDDING_DTYPE || 'q8'
+  let pipelineOptions = { dtype }
   let transformersMod
 
   try {
@@ -53,7 +54,7 @@ async function loadTransformersExtractor(modelName) {
       transformersMod.env.backends.onnx.wasm.wasmPaths = wasmDir
       transformersMod.env.backends.onnx.wasm.numThreads = 1
     }
-    pipelineOptions = { dtype: 'fp32', device: 'auto' }
+    pipelineOptions = { dtype, device: 'auto' }
   }
 
   return transformersMod.pipeline('feature-extraction', modelName, pipelineOptions)

@@ -101,6 +101,7 @@ export function createPaperApp({
           const embedRes = await fetch(`${embeddingServiceUrl}/internal/embed-paper/${paperId}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(45000),
           })
           if (embedRes.ok) {
             const embedData = await embedRes.json()
